@@ -82,8 +82,18 @@ select, input { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 10
 .chart-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin: 8px 0 10px; }
 .chart-title { font-size: 12px; font-weight: bold; color: #cbd5e1; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
 .chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
-.h2h-row { padding: 8px 0; border-bottom: 1px solid #1e293b; }
+.h2h-row { padding: 9px 0; border-bottom: 1px solid #1e293b; }
 .h2h-row:last-child { border-bottom: none; }
+.h2h-opp-toggle { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; margin: 0 -8px; border-radius: 9px; transition: background 0.15s; }
+.h2h-opp-toggle:hover, .h2h-opp-toggle:active { background: rgba(51, 65, 85, 0.5); }
+.h2h-opp-chevron { color: #4ade80; font-size: 12px; font-weight: bold; flex-shrink: 0; padding: 3px 7px; background: #1e293b; border-radius: 6px; border: 1px solid #334155; }
+.h2h-matches-list { display: none; margin-top: 8px; padding: 9px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 9px; }
+.h2h-matches-list.open { display: block; }
+.h2h-matches-header { font-size: 11px; font-weight: bold; color: #94a3b8; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid #1e293b; }
+.h2h-match-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #1e293b; font-size: 12px; }
+.h2h-match-item:last-child { border-bottom: none; padding-bottom: 0; }
+.h2h-match-item:first-child { padding-top: 0; }
+.h2h-res-badge { display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px; border-radius: 6px; font-weight: bold; font-size: 11px; flex-shrink: 0; }
 .admin-status-badge { display: inline-block; padding: 4px 9px; border-radius: 8px; font-size: 12px; font-weight: bold; margin-bottom: 8px; }
 .admin-locked { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid #ef4444; }
 .admin-unlocked { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid #22c55e; }
@@ -282,6 +292,27 @@ activateTab(tabName);
 var tilesBox = document.getElementById("tilesContainer");
 if (tilesBox) {
 tilesBox.addEventListener("click", function (e) {
+var oppToggle = e.target;
+while (oppToggle && oppToggle !== tilesBox && (!oppToggle.hasAttribute || !oppToggle.hasAttribute("data-h2h-opp"))) {
+oppToggle = oppToggle.parentNode;
+}
+if (oppToggle && oppToggle.hasAttribute && oppToggle.hasAttribute("data-h2h-opp")) {
+e.stopPropagation();
+var oppId = oppToggle.getAttribute("data-h2h-opp");
+var rowEl = oppToggle.parentNode;
+var listEl = rowEl ? rowEl.querySelector(".h2h-matches-list") : null;
+var chevEl = oppToggle.querySelector(".h2h-opp-chevron");
+if (listEl) {
+var isNowOpen = listEl.classList.toggle("open");
+if (oppId) {
+if (isNowOpen) openH2HOppIds[oppId] = true;
+else delete openH2HOppIds[oppId];
+}
+if (chevEl) chevEl.textContent = isNowOpen ? "▲" : "▼";
+}
+return;
+}
+
 var target = e.target;
 while (target && target !== tilesBox && (!target.classList || !target.classList.contains("tile"))) {
 target = target.parentNode;
@@ -308,6 +339,7 @@ var ADMIN_PIN = "0504";
 var AUTO_REFRESH_MS = 15000;
 var period = "12m";
 var selectedH2HPlayerId = null;
+var openH2HOppIds = {};
 var isAdminUnlocked = false;
 var newResSelectedPlayerIds = [];
 var editingResId = null;
@@ -514,7 +546,8 @@ setsFor: 0,
 setsAgainst: 0,
 ptsGained: 0,
 ptsLost: 0,
-lastMatch: null
+lastMatch: null,
+matches: []
 };
 }
 return infoObj[playerId].h2h[oppId];
@@ -569,6 +602,12 @@ for (var pIdx = 0; pIdx < dayMatches.length; pIdx++) {
 var pm = dayMatches[pIdx];
 var psc = getMatchSetsScore(pm);
 if (!pm || !info[pm.a] || !info[pm.b] || !psc) continue;
+var pOutA = psc.sA > psc.sB ? "W" : (psc.sB > psc.sA ? "P" : "R");
+var pOutB = psc.sB > psc.sA ? "W" : (psc.sA > psc.sB ? "P" : "R");
+var pRecA = ensureH2HRecord(info, pm.a, pm.b);
+var pRecB = ensureH2HRecord(info, pm.b, pm.a);
+pRecA.matches.push({ date: pm.date, setsFor: psc.sA, setsAgainst: psc.sB, outcome: pOutA, diff: 0, approved: false });
+pRecB.matches.push({ date: pm.date, setsFor: psc.sB, setsAgainst: psc.sA, outcome: pOutB, diff: 0, approved: false });
 done.push({
 m: pm,
 sA: psc.sA,
@@ -684,6 +723,8 @@ if (info[m.b].form5.length > 5) info[m.b].form5.shift();
 
 recA.lastMatch = { date: m.date, setsFor: sA, setsAgainst: sB, outcome: outA };
 recB.lastMatch = { date: m.date, setsFor: sB, setsAgainst: sA, outcome: outB };
+recA.matches.push({ date: m.date, setsFor: sA, setsAgainst: sB, outcome: outA, diff: dA, approved: true });
+recB.matches.push({ date: m.date, setsFor: sB, setsAgainst: sA, outcome: outB, diff: dB, approved: true });
 
 dayDoneTemp.push({
 m: m,
@@ -925,10 +966,40 @@ lastTxt = formatDisplayDate(rec.lastMatch.date) + " (" + rec.lastMatch.setsFor +
 
 var netCls = netPts > 0 ? "h2h-pts-pos" : (netPts < 0 ? "h2h-pts-neg" : "");
 var ptsLine = 'Pkt: <span class="' + netCls + '">' + formatSignedDiff(netPts) + '</span> <span class="sub" style="display:inline;">(+' + ptsGained + ' / -' + ptsLost + ')</span>';
+var directMatches = Array.isArray(rec.matches) ? rec.matches : [];
+var hasMatches = directMatches.length > 0;
+var isOppOpen = hasMatches && Boolean(openH2HOppIds[opp.id]);
+var matchesDetailHtml = "";
+if (hasMatches) {
+matchesDetailHtml += '<div class="h2h-matches-header">Historia meczów: ' + escapeHtml(pl.name) + ' vs ' + escapeHtml(opp.name) + ' (' + directMatches.length + ')</div>';
+for (var mIdx = directMatches.length - 1; mIdx >= 0; mIdx--) {
+var dm = directMatches[mIdx];
+var dmApproved = dm.approved !== false;
+var dmDiff = Number(dm.diff) || 0;
+var dmDiffCls = dmDiff > 0 ? "h2h-pts-pos" : (dmDiff < 0 ? "h2h-pts-neg" : "");
+var rightBadge = dmApproved
+? '<span class="' + dmDiffCls + '">' + formatSignedDiff(dmDiff) + ' pkt</span>'
+: '<span class="pending-tag">niezatwierdzony</span>';
+matchesDetailHtml += '<div class="h2h-match-item">' +
+'<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+'<span class="h2h-res-badge form-' + dm.outcome + '">' + dm.outcome + '</span>' +
+'<span style="color:#cbd5e1;">' + escapeHtml(formatDisplayDate(dm.date)) + '</span>' +
+'<strong>' + escapeHtml(pl.name) + ' ' + dm.setsFor + ' : ' + dm.setsAgainst + ' ' + escapeHtml(opp.name) + '</strong>' +
+'</div>' +
+rightBadge +
+'</div>';
+}
+}
 
 listHtml += '<div class="h2h-row">' +
-'<div><strong>' + opp.name + '</strong>: ' + rec.w + 'W / ' + rec.d + 'R / ' + rec.l + 'P (' + rec.g + ' gier) • Sety ' + rec.setsFor + ':' + rec.setsAgainst + ' • ' + ptsLine + '</div>' +
-'<div class="sub">Ostatni mecz: ' + lastTxt + '</div>' +
+'<div class="' + (hasMatches ? 'h2h-opp-toggle' : '') + '"' + (hasMatches ? ' data-h2h-opp="' + escapeHtml(opp.id) + '"' : '') + '>' +
+'<div>' +
+'<div><strong>' + escapeHtml(opp.name) + '</strong>: ' + rec.w + 'W / ' + rec.d + 'R / ' + rec.l + 'P (' + rec.g + ' gier) • Sety ' + rec.setsFor + ':' + rec.setsAgainst + ' • ' + ptsLine + '</div>' +
+'<div class="sub">Ostatni mecz: ' + lastTxt + (hasMatches ? ' • kliknij, aby pokazać mecze' : '') + '</div>' +
+'</div>' +
+(hasMatches ? '<span class="h2h-opp-chevron">' + (isOppOpen ? '▲' : '▼') + '</span>' : '') +
+'</div>' +
+(hasMatches ? '<div class="h2h-matches-list' + (isOppOpen ? ' open' : '') + '">' + matchesDetailHtml + '</div>' : '') +
 '</div>';
 }
 
@@ -983,6 +1054,7 @@ return;
 }
 
 selectedH2HPlayerId = pid;
+openH2HOppIds = {};
 applyH2HState(rows, true);
 };
 
