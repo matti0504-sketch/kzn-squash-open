@@ -90,9 +90,13 @@ select, input { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 10
 .h2h-matches-list { display: none; margin-top: 8px; padding: 9px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 9px; }
 .h2h-matches-list.open { display: block; }
 .h2h-matches-header { font-size: 11px; font-weight: bold; color: #94a3b8; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid #1e293b; }
-.h2h-match-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #1e293b; font-size: 12px; }
+.h2h-match-item { padding: 7px 0; border-bottom: 1px dashed #1e293b; font-size: 12px; }
 .h2h-match-item:last-child { border-bottom: none; padding-bottom: 0; }
 .h2h-match-item:first-child { padding-top: 0; }
+.h2h-match-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.h2h-match-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.h2h-match-score { margin-top: 4px; color: #f8fafc; font-weight: bold; }
+.h2h-match-pts { white-space: nowrap; flex-shrink: 0; }
 .h2h-res-badge { display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px; border-radius: 6px; font-weight: bold; font-size: 11px; flex-shrink: 0; }
 .admin-status-badge { display: inline-block; padding: 4px 9px; border-radius: 8px; font-size: 12px; font-weight: bold; margin-bottom: 8px; }
 .admin-locked { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid #ef4444; }
@@ -978,15 +982,17 @@ var dmApproved = dm.approved !== false;
 var dmDiff = Number(dm.diff) || 0;
 var dmDiffCls = dmDiff > 0 ? "h2h-pts-pos" : (dmDiff < 0 ? "h2h-pts-neg" : "");
 var rightBadge = dmApproved
-? '<span class="' + dmDiffCls + '">' + formatSignedDiff(dmDiff) + ' pkt</span>'
-: '<span class="pending-tag">niezatwierdzony</span>';
+? '<span class="h2h-match-pts ' + dmDiffCls + '">' + formatSignedDiff(dmDiff) + ' pkt</span>'
+: '<span class="h2h-match-pts pending-tag">niezatwierdzony</span>';
 matchesDetailHtml += '<div class="h2h-match-item">' +
-'<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+'<div class="h2h-match-top">' +
+'<div class="h2h-match-meta">' +
 '<span class="h2h-res-badge form-' + dm.outcome + '">' + dm.outcome + '</span>' +
 '<span style="color:#cbd5e1;">' + escapeHtml(formatDisplayDate(dm.date)) + '</span>' +
-'<strong>' + escapeHtml(pl.name) + ' ' + dm.setsFor + ' : ' + dm.setsAgainst + ' ' + escapeHtml(opp.name) + '</strong>' +
 '</div>' +
 rightBadge +
+'</div>' +
+'<div class="h2h-match-score">' + escapeHtml(pl.name) + ' ' + dm.setsFor + ' : ' + dm.setsAgainst + ' ' + escapeHtml(opp.name) + '</div>' +
 '</div>';
 }
 }
