@@ -679,17 +679,13 @@ recB.setsFor += sB;
 recB.setsAgainst += sA;
 if (dA >= 0) {
 recA.ptsGained += dA;
-recB.ptsLost += dA;
 } else {
 recA.ptsLost += Math.abs(dA);
-recB.ptsGained += Math.abs(dA);
 }
 if (dB >= 0) {
 recB.ptsGained += dB;
-recA.ptsLost += dB;
 } else {
 recB.ptsLost += Math.abs(dB);
-recA.ptsGained += Math.abs(dB);
 }
 
 var outA = "R";
