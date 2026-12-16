@@ -54,6 +54,9 @@ select, input { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 10
 .history-date { font-size: 12px; color: #94a3b8; font-weight: bold; }
 .history-badge { background: #1e293b; border: 1px solid #475569; color: #4ade80; border-radius: 8px; padding: 3px 8px; font-size: 13px; font-weight: bold; }
 .history-players { font-size: 15px; font-weight: bold; color: #f8fafc; }
+.history-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.history-edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #334155; }
+.history-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 6px; }
 .court-card { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .court-card:last-child { margin-bottom: 0; }
 .court-card.past { opacity: 0.72; }
@@ -350,6 +353,7 @@ var editingResId = null;
 var draftResPlayerIds = [];
 var showPastReservations = false;
 var pendingMatchDatePrefill = null;
+var editingMatchKey = null;
 
 var state = {
 players: [
@@ -585,7 +589,19 @@ ratingHistory: [{ label: "Start", rating: basePts, date: null, diff: 0 }],
 h2h: {}
 };
 }
-var ms = getMatches();
+var rawList = (state.matches || []).slice();
+for (var rInit = 0; rInit < rawList.length; rInit++) {
+if (!rawList[rInit].id) rawList[rInit].id = "m_init_" + rInit + "_" + (rInit + 1);
+}
+var ms = rawList.filter(function (m) {
+if (period === "all") return true;
+var d = new Date();
+d.setFullYear(d.getFullYear() - 1);
+var cut = d.toISOString().slice(0, 10);
+return (m.date || "") >= cut;
+}).sort(function (a, b) {
+return (a.date || "") < (b.date || "") ? -1 : ((a.date || "") > (b.date || "") ? 1 : 0);
+});
 var done = [];
 var pendingDaysMap = {};
 var idx = 0;
@@ -614,6 +630,7 @@ pRecA.matches.push({ date: pm.date, setsFor: psc.sA, setsAgainst: psc.sB, outcom
 pRecB.matches.push({ date: pm.date, setsFor: psc.sB, setsAgainst: psc.sA, outcome: pOutB, diff: 0, approved: false });
 done.push({
 m: pm,
+matchKey: getMatchKey(pm, 0),
 sA: psc.sA,
 sB: psc.sB,
 dA: 0,
@@ -761,6 +778,7 @@ diff: itemDone.dB
 });
 done.push({
 m: itemDone.m,
+matchKey: getMatchKey(itemDone.m, 0),
 sA: itemDone.sA,
 sB: itemDone.sB,
 dA: itemDone.dA,
@@ -1351,22 +1369,62 @@ window.kznRenderHistory = function () {
 var data = calcRanking();
 var names = {};
 for (var i = 0; i < state.players.length; i++) names[state.players[i].id] = state.players[i].name;
+var box = document.getElementById("historyBox");
 if (!data.matches.length) {
-document.getElementById("historyBox").textContent = "Brak meczów.";
+box.textContent = "Brak meczów.";
 return;
 }
 var html = "";
 for (var j = data.matches.length - 1; j >= 0; j--) {
 var it = data.matches[j];
+var mKey = it.matchKey || getMatchKey(it.m, j);
 var pA = names[it.m.a] || "Gracz 1";
 var pB = names[it.m.b] || "Gracz 2";
 var isApproved = Boolean(it.approved);
+var isEditingThis = isAdminUnlocked && editingMatchKey === mKey;
 var statusTag = isApproved
 ? '<span class="approved-tag">Dzień zatwierdzony</span>'
 : '<span class="pending-tag">Dzień niezatwierdzony</span>';
 var ptsLine = isApproved
 ? '<div class="sub">Zmiana pkt: ' + pA + ' (' + formatSignedDiff(it.dA) + '), ' + pB + ' (' + formatSignedDiff(it.dB) + ')</div>'
 : '<div class="sub">Dzień niezatwierdzony — punkty naliczą się po zatwierdzeniu przez admina.</div>';
+
+var adminControlsHtml = "";
+if (isAdminUnlocked) {
+if (isEditingThis) {
+var optsA = "";
+var optsB = "";
+for (var pIdx = 0; pIdx < state.players.length; pIdx++) {
+var plOpt = state.players[pIdx];
+optsA += '<option value="' + escapeHtml(plOpt.id) + '"' + (plOpt.id === it.m.a ? ' selected' : '') + '>' + escapeHtml(plOpt.name) + '</option>';
+optsB += '<option value="' + escapeHtml(plOpt.id) + '"' + (plOpt.id === it.m.b ? ' selected' : '') + '>' + escapeHtml(plOpt.name) + '</option>';
+}
+adminControlsHtml = '<div class="history-edit-box">' +
+'<label style="margin-top:0;">Gracz 1</label>' +
+'<select data-edit-a="' + escapeHtml(mKey) + '">' + optsA + '</select>' +
+'<label>Gracz 2</label>' +
+'<select data-edit-b="' + escapeHtml(mKey) + '">' + optsB + '</select>' +
+'<label>Data</label>' +
+'<input type="date" data-edit-date="' + escapeHtml(mKey) + '" value="' + escapeHtml(it.m.date || "") + '" />' +
+'<label>Wynik w setach (Gracz 1 : Gracz 2)</label>' +
+'<div class="history-edit-grid">' +
+'<input type="number" min="0" max="20" data-edit-sa="' + escapeHtml(mKey) + '" value="' + it.sA + '" />' +
+'<span class="score-sep">:</span>' +
+'<input type="number" min="0" max="20" data-edit-sb="' + escapeHtml(mKey) + '" value="' + it.sB + '" />' +
+'</div>' +
+'<div class="history-actions">' +
+'<button class="btn" data-save-edit-match="' + escapeHtml(mKey) + '" type="button">Zapisz poprawkę</button>' +
+'<button class="btn-sec" data-cancel-edit-match="' + escapeHtml(mKey) + '" type="button">Anuluj</button>' +
+'</div>' +
+'</div>';
+} else {
+adminControlsHtml = '<div class="history-actions">' +
+'<button class="btn-edit" data-edit-match="' + escapeHtml(mKey) + '" type="button">Popraw wynik</button>' +
+'<button class="btn-del" data-del-match="' + escapeHtml(mKey) + '" type="button">Usuń mecz</button>' +
+'</div>';
+}
+}
+
 html += '<div class="history-item' + (isApproved ? '' : ' pending') + '">' +
 '<div class="history-top">' +
 '<span class="history-date">Data: ' + formatDisplayDate(it.m.date) + '</span>' +
@@ -1374,9 +1432,89 @@ html += '<div class="history-item' + (isApproved ? '' : ' pending') + '">' +
 '</div>' +
 '<div class="history-players">' + pA + ' ' + it.sA + ' : ' + it.sB + ' ' + pB + '</div>' +
 ptsLine +
+adminControlsHtml +
 '</div>';
 }
-document.getElementById("historyBox").innerHTML = html;
+box.innerHTML = html;
+
+var editBtns = box.querySelectorAll("[data-edit-match]");
+for (var eb = 0; eb < editBtns.length; eb++) {
+editBtns[eb].addEventListener("click", function () {
+if (!isAdminUnlocked) { alert("Najpierw odblokuj tryb Admina."); return; }
+editingMatchKey = this.getAttribute("data-edit-match");
+window.kznRenderHistory();
+});
+}
+
+var cancelEditBtns = box.querySelectorAll("[data-cancel-edit-match]");
+for (var cb = 0; cb < cancelEditBtns.length; cb++) {
+cancelEditBtns[cb].addEventListener("click", function () {
+editingMatchKey = null;
+window.kznRenderHistory();
+});
+}
+
+var saveEditBtns = box.querySelectorAll("[data-save-edit-match]");
+for (var sb = 0; sb < saveEditBtns.length; sb++) {
+saveEditBtns[sb].addEventListener("click", function () {
+if (!isAdminUnlocked) { alert("Najpierw odblokuj tryb Admina."); return; }
+var key = this.getAttribute("data-save-edit-match");
+var idxFound = findMatchIndexByKey(key);
+if (idxFound === -1) return;
+
+var selAEl = box.querySelector('[data-edit-a="' + key + '"]');
+var selBEl = box.querySelector('[data-edit-b="' + key + '"]');
+var dateEl = box.querySelector('[data-edit-date="' + key + '"]');
+var saEl = box.querySelector('[data-edit-sa="' + key + '"]');
+var sbEl = box.querySelector('[data-edit-sb="' + key + '"]');
+
+var nextA = selAEl ? selAEl.value : state.matches[idxFound].a;
+var nextB = selBEl ? selBEl.value : state.matches[idxFound].b;
+var nextDate = (dateEl && dateEl.value) ? dateEl.value : state.matches[idxFound].date;
+var valA = saEl ? saEl.value : "";
+var valB = sbEl ? sbEl.value : "";
+
+if (nextA === nextB) { alert("Wybierz dwóch różnych graczy."); return; }
+if (valA === "" || valB === "") { alert("Wpisz wynik w setach."); return; }
+var nextSA = Math.max(0, Math.floor(Number(valA)));
+var nextSB = Math.max(0, Math.floor(Number(valB)));
+if (isNaN(nextSA) || isNaN(nextSB) || (nextSA === 0 && nextSB === 0)) {
+alert("Wpisz poprawny wynik meczu w setach.");
+return;
+}
+
+state.matches[idxFound] = {
+id: state.matches[idxFound].id || ("m_" + Date.now() + "_" + idxFound),
+a: nextA,
+b: nextB,
+date: nextDate,
+setsA: nextSA,
+setsB: nextSB
+};
+editingMatchKey = null;
+saveAndSync();
+window.kznRenderHistory();
+window.kznRenderRanking();
+window.kznRenderPlayers();
+});
+}
+
+var delMatchBtns = box.querySelectorAll("[data-del-match]");
+for (var db = 0; db < delMatchBtns.length; db++) {
+delMatchBtns[db].addEventListener("click", function () {
+if (!isAdminUnlocked) { alert("Najpierw odblokuj tryb Admina."); return; }
+var key = this.getAttribute("data-del-match");
+var idxFound = findMatchIndexByKey(key);
+if (idxFound === -1) return;
+if (!confirm("Usunąć ten mecz z historii?")) return;
+state.matches.splice(idxFound, 1);
+if (editingMatchKey === key) editingMatchKey = null;
+saveAndSync();
+window.kznRenderHistory();
+window.kznRenderRanking();
+window.kznRenderPlayers();
+});
+}
 };
 
 function renamePlayer(pid) {
@@ -1573,6 +1711,19 @@ alert("Błąd odczytu pliku JSON.");
 reader.readAsText(file, "utf-8");
 }
 
+function getMatchKey(m, fallbackIdx) {
+if (m && m.id) return String(m.id);
+return "idx_" + String(fallbackIdx);
+}
+
+function findMatchIndexByKey(key) {
+if (!key || !Array.isArray(state.matches)) return -1;
+for (var i = 0; i < state.matches.length; i++) {
+if (getMatchKey(state.matches[i], i) === key) return i;
+}
+return -1;
+}
+
 function isUserEditingMatch() {
 var matchPanel = document.getElementById("panel-match");
 if (!matchPanel || !matchPanel.classList.contains("active")) return false;
@@ -1612,7 +1763,7 @@ saveLocal();
 if (changed || !silentAuto) {
 window.kznRenderRanking();
 window.kznRenderPlayers();
-window.kznRenderHistory();
+if (editingMatchKey === null) window.kznRenderHistory();
 if (!isUserEditingCourts()) window.kznRenderCourts();
 }
 setStatus("Firebase (" + state.players.length + ") - Auto 15s");
@@ -1679,7 +1830,7 @@ var dt = document.getElementById("mDate").value || new Date().toISOString().slic
 var sc = readMatchScore();
 if (a === b) { alert("Wybierz dwoch roznych graczy."); return; }
 if (!sc || (sc.sA === 0 && sc.sB === 0)) { alert("Wpisz wynik meczu w setach (np. 3-3 lub 2-0)."); return; }
-state.matches.push({ a: a, b: b, date: dt, setsA: sc.sA, setsB: sc.sB });
+state.matches.push({ id: "m_" + Date.now() + "_" + Math.floor(Math.random() * 10000), a: a, b: b, date: dt, setsA: sc.sA, setsB: sc.sB });
 saveAndSync();
 document.getElementById("tab-ranking").click();
 });
