@@ -1277,7 +1277,6 @@ buildChipsHtml(draftResPlayerIds, "data-draft-pid") +
 } else {
 html += '<div class="court-actions">' +
 '<button class="btn-edit" data-edit-assign="' + escapeHtml(r.id) + '" type="button">Przypisz osoby</button>' +
-'<button class="btn-sec" data-res-match="' + escapeHtml(r.id) + '" type="button">+ Wynik meczu</button>' +
 '<button class="btn-del" data-del-res="' + escapeHtml(r.id) + '" type="button">Usuń</button>' +
 '</div>';
 }
@@ -1332,20 +1331,6 @@ cancelAssignBtns[x].addEventListener("click", function () {
 editingResId = null;
 draftResPlayerIds = [];
 window.kznRenderCourts();
-});
-}
-
-var resMatchBtns = box.querySelectorAll("[data-res-match]");
-for (var m = 0; m < resMatchBtns.length; m++) {
-resMatchBtns[m].addEventListener("click", function () {
-var resId = this.getAttribute("data-res-match");
-var found = (state.reservations || []).find(function (x) { return x.id === resId; });
-if (!found) return;
-pendingMatchDatePrefill = {
-date: found.date || new Date().toISOString().slice(0, 10),
-playerIds: sanitizePlayerIds(found.playerIds)
-};
-document.getElementById("tab-match").click();
 });
 }
 
