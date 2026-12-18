@@ -669,7 +669,7 @@ if (!done[prevIdx].approved) continue;
 var prevM = done[prevIdx].m;
 if ((prevM.a === m.a && prevM.b === m.b) || (prevM.a === m.b && prevM.b === m.a)) repeats++;
 }
-var mult = 1 / Math.sqrt(repeats + 1);
+var mult = 1 / Math.pow(repeats + 1, 0.25);
 var dom = 0.85 + (Math.max(sA, sB) / totalSets) * 0.45;
 var lenFactor = totalSets <= 2 ? 0.75 : 1.0;
 var K = 36 * mult * dom * lenFactor;
