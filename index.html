@@ -902,19 +902,13 @@ maxVal += margin;
 }
 
 var coords = [];
-var stepPts = [];
+var linePts = [];
 for (var j = 0; j < hist.length; j++) {
 var x = hist.length === 1 ? (padL + plotW / 2) : (padL + (j / (hist.length - 1)) * plotW);
 var ratio = (hist[j].rating - minVal) / (maxVal - minVal);
 var y = padT + (1 - ratio) * plotH;
 coords.push({ x: x, y: y, item: hist[j] });
-if (j === 0) {
-stepPts.push(x.toFixed(1) + "," + y.toFixed(1));
-} else {
-var prev = coords[j - 1];
-stepPts.push(x.toFixed(1) + "," + prev.y.toFixed(1));
-stepPts.push(x.toFixed(1) + "," + y.toFixed(1));
-}
+linePts.push(x.toFixed(1) + "," + y.toFixed(1));
 }
 
 var startRatio = (startVal - minVal) / (maxVal - minVal);
@@ -922,7 +916,7 @@ var startY = padT + (1 - startRatio) * plotH;
 var startYStr = startY.toFixed(1);
 var clipId = "chart-clip-" + String(pl.id || "p").replace(/[^a-zA-Z0-9_-]/g, "");
 
-var areaPts = [padL.toFixed(1) + "," + startYStr].concat(stepPts).concat([(width - padR).toFixed(1) + "," + startYStr]).join(" ");
+var areaPts = [padL.toFixed(1) + "," + startYStr].concat(linePts).concat([(width - padR).toFixed(1) + "," + startYStr]).join(" ");
 
 var svg = '<svg class="chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Wykres punktów gracza ' + escapeXml(pl.name) + '">' +
 '<defs>' +
@@ -937,7 +931,7 @@ var svg = '<svg class="chart-svg" viewBox="0 0 ' + width + ' ' + height + '" rol
 '<text x="' + (padL - 5) + '" y="' + (padT + 4) + '" text-anchor="end" fill="#94a3b8" font-size="9">' + maxVal + '</text>' +
 '<text x="' + (padL - 5) + '" y="' + (Number(startYStr) + 3) + '" text-anchor="end" fill="#facc15" font-size="9" font-weight="bold">' + startVal + '</text>' +
 '<text x="' + (padL - 5) + '" y="' + (height - padB + 3) + '" text-anchor="end" fill="#94a3b8" font-size="9">' + minVal + '</text>' +
-'<polyline fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linejoin="round" points="' + stepPts.join(" ") + '" />';
+'<polyline fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' + linePts.join(" ") + '" />';
 
 var stepX = coords.length > 8 ? Math.ceil(coords.length / 6) : 1;
 for (var k = 0; k < coords.length; k++) {
