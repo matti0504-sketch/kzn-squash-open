@@ -762,17 +762,23 @@ if (pts[upId] > info[upId].maxRating) info[upId].maxRating = pts[upId];
 if (pts[upId] < info[upId].minRating) info[upId].minRating = pts[upId];
 }
 
+var dayRunningPts = {};
+for (var rPid in dayStartPts) {
+dayRunningPts[rPid] = dayStartPts[rPid];
+}
 for (var tIdx = 0; tIdx < dayDoneTemp.length; tIdx++) {
 var itemDone = dayDoneTemp[tIdx];
+dayRunningPts[itemDone.playerA] = (dayRunningPts[itemDone.playerA] || 0) + itemDone.dA;
+dayRunningPts[itemDone.playerB] = (dayRunningPts[itemDone.playerB] || 0) + itemDone.dB;
 info[itemDone.playerA].ratingHistory.push({
 label: "M" + itemDone.matchNumA,
-rating: pts[itemDone.playerA],
+rating: dayRunningPts[itemDone.playerA],
 date: itemDone.m.date,
 diff: itemDone.dA
 });
 info[itemDone.playerB].ratingHistory.push({
 label: "M" + itemDone.matchNumB,
-rating: pts[itemDone.playerB],
+rating: dayRunningPts[itemDone.playerB],
 date: itemDone.m.date,
 diff: itemDone.dB
 });
@@ -847,7 +853,24 @@ return '<div class="form-strip"><span>Forma (ostatnie 5):</span>' + pills + '<sp
 }
 
 function buildRatingChartHtml(pl) {
-var hist = (pl && pl.ratingHistory) || [];
+var rawHist = (pl && pl.ratingHistory) || [];
+var hist = [];
+for (var hIdx = 0; hIdx < rawHist.length; hIdx++) {
+var item = rawHist[hIdx];
+if (!item || typeof item.rating !== "number") continue;
+var shortDate = "";
+if (item.date) {
+var parts = String(item.date).split("-");
+shortDate = parts.length === 3 ? (parts[2] + "." + parts[1]) : String(item.date);
+}
+hist.push({
+label: item.label || (hIdx === 0 ? "Start" : ("M" + hIdx)),
+shortDate: shortDate,
+rating: item.rating,
+date: item.date || null,
+diff: Number(item.diff) || 0
+});
+}
 if (hist.length <= 1) {
 return '<div class="chart-box"><div class="chart-title"><span>Wykres punktów</span><span>Start: ' + pl.rating + ' pkt</span></div><div class="sub" style="margin-top:0;">Brak zatwierdzonych meczów do narysowania krzywej formy.</div></div>';
 }
@@ -879,13 +902,19 @@ maxVal += margin;
 }
 
 var coords = [];
-var linePts = [];
+var stepPts = [];
 for (var j = 0; j < hist.length; j++) {
 var x = hist.length === 1 ? (padL + plotW / 2) : (padL + (j / (hist.length - 1)) * plotW);
 var ratio = (hist[j].rating - minVal) / (maxVal - minVal);
 var y = padT + (1 - ratio) * plotH;
 coords.push({ x: x, y: y, item: hist[j] });
-linePts.push(x.toFixed(1) + "," + y.toFixed(1));
+if (j === 0) {
+stepPts.push(x.toFixed(1) + "," + y.toFixed(1));
+} else {
+var prev = coords[j - 1];
+stepPts.push(x.toFixed(1) + "," + prev.y.toFixed(1));
+stepPts.push(x.toFixed(1) + "," + y.toFixed(1));
+}
 }
 
 var startRatio = (startVal - minVal) / (maxVal - minVal);
@@ -893,7 +922,7 @@ var startY = padT + (1 - startRatio) * plotH;
 var startYStr = startY.toFixed(1);
 var clipId = "chart-clip-" + String(pl.id || "p").replace(/[^a-zA-Z0-9_-]/g, "");
 
-var areaPts = [padL.toFixed(1) + "," + startYStr].concat(linePts).concat([(width - padR).toFixed(1) + "," + startYStr]).join(" ");
+var areaPts = [padL.toFixed(1) + "," + startYStr].concat(stepPts).concat([(width - padR).toFixed(1) + "," + startYStr]).join(" ");
 
 var svg = '<svg class="chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Wykres punktów gracza ' + escapeXml(pl.name) + '">' +
 '<defs>' +
@@ -908,7 +937,7 @@ var svg = '<svg class="chart-svg" viewBox="0 0 ' + width + ' ' + height + '" rol
 '<text x="' + (padL - 5) + '" y="' + (padT + 4) + '" text-anchor="end" fill="#94a3b8" font-size="9">' + maxVal + '</text>' +
 '<text x="' + (padL - 5) + '" y="' + (Number(startYStr) + 3) + '" text-anchor="end" fill="#facc15" font-size="9" font-weight="bold">' + startVal + '</text>' +
 '<text x="' + (padL - 5) + '" y="' + (height - padB + 3) + '" text-anchor="end" fill="#94a3b8" font-size="9">' + minVal + '</text>' +
-'<polyline fill="none" stroke="#4ade80" stroke-width="2.2" points="' + linePts.join(" ") + '" />';
+'<polyline fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linejoin="round" points="' + stepPts.join(" ") + '" />';
 
 var stepX = coords.length > 8 ? Math.ceil(coords.length / 6) : 1;
 for (var k = 0; k < coords.length; k++) {
@@ -918,12 +947,14 @@ var isLast = k === coords.length - 1;
 var isAboveOrEq = pt.item.rating >= startVal;
 var rDot = isLast ? 4 : (isFirst ? 3.2 : 2.8);
 var fillDot = isFirst ? "#facc15" : (isAboveOrEq ? (isLast ? "#22c55e" : "#4ade80") : "#f87171");
+var tipLabel = isFirst ? "Start" : (pt.item.label + (pt.item.shortDate ? " (" + pt.item.shortDate + ")" : ""));
 svg += '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="' + rDot + '" fill="' + fillDot + '" stroke="#0f172a" stroke-width="1.2"><title>' +
-escapeXml(pt.item.label + (pt.item.date ? " (" + formatDisplayDate(pt.item.date) + ")" : "") + ": " + pt.item.rating + " pkt" + (k > 0 ? " (" + formatSignedDiff(pt.item.diff) + ")" : " (Start)")) +
+escapeXml(tipLabel + ": " + pt.item.rating + " pkt" + (k > 0 ? " (" + formatSignedDiff(pt.item.diff) + ")" : " (Start)")) +
 '</title></circle>';
 
 if (k === 0 || isLast || k % stepX === 0) {
-svg += '<text x="' + pt.x.toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="#94a3b8" font-size="9">' + escapeXml(pt.item.label) + '</text>';
+var axisLabel = isFirst ? "Start" : pt.item.label;
+svg += '<text x="' + pt.x.toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="#94a3b8" font-size="8.5">' + escapeXml(axisLabel) + '</text>';
 }
 }
 svg += '</svg>';
