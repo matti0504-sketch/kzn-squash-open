@@ -749,6 +749,8 @@ sA: sA,
 sB: sB,
 dA: dA,
 dB: dB,
+outA: outA,
+outB: outB,
 playerA: m.a,
 playerB: m.b,
 matchNumA: info[m.a].played,
@@ -774,13 +776,15 @@ info[itemDone.playerA].ratingHistory.push({
 label: "M" + itemDone.matchNumA,
 rating: dayRunningPts[itemDone.playerA],
 date: itemDone.m.date,
-diff: itemDone.dA
+diff: itemDone.dA,
+outcome: itemDone.outA
 });
 info[itemDone.playerB].ratingHistory.push({
 label: "M" + itemDone.matchNumB,
 rating: dayRunningPts[itemDone.playerB],
 date: itemDone.m.date,
-diff: itemDone.dB
+diff: itemDone.dB,
+outcome: itemDone.outB
 });
 done.push({
 m: itemDone.m,
@@ -868,7 +872,8 @@ label: item.label || (hIdx === 0 ? "Start" : ("M" + hIdx)),
 shortDate: shortDate,
 rating: item.rating,
 date: item.date || null,
-diff: Number(item.diff) || 0
+diff: Number(item.diff) || 0,
+outcome: item.outcome || null
 });
 }
 if (hist.length <= 1) {
@@ -940,7 +945,13 @@ var isFirst = k === 0;
 var isLast = k === coords.length - 1;
 var isAboveOrEq = pt.item.rating >= startVal;
 var rDot = isLast ? 4 : (isFirst ? 3.2 : 2.8);
-var fillDot = isFirst ? "#facc15" : (isAboveOrEq ? (isLast ? "#22c55e" : "#4ade80") : "#f87171");
+var fillDot = "#facc15";
+if (!isFirst) {
+if (pt.item.outcome === "W") fillDot = isLast ? "#22c55e" : "#4ade80";
+else if (pt.item.outcome === "P") fillDot = "#ef4444";
+else if (pt.item.outcome === "R") fillDot = "#94a3b8";
+else fillDot = pt.item.diff > 0 ? (isLast ? "#22c55e" : "#4ade80") : (pt.item.diff < 0 ? "#ef4444" : "#94a3b8");
+}
 var tipLabel = isFirst ? "Start" : (pt.item.label + (pt.item.shortDate ? " (" + pt.item.shortDate + ")" : ""));
 svg += '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="' + rDot + '" fill="' + fillDot + '" stroke="#0f172a" stroke-width="1.2"><title>' +
 escapeXml(tipLabel + ": " + pt.item.rating + " pkt" + (k > 0 ? " (" + formatSignedDiff(pt.item.diff) + ")" : " (Start)")) +
