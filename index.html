@@ -1152,7 +1152,8 @@ html += '<div class="player-item">' +
 '<div class="tile' + (isOpen ? ' open' : '') + '" data-pid="' + r.id + '">' +
 '<div class="tile-left"><div class="badge">' + badgeText + '</div>' +
 '<div><div>' + r.name + unplayedBadge + '</div>' +
-'<div class="sub">' + r.wins + 'W / ' + r.draws + 'R / ' + r.played + 'M • Skuteczność: ' + winPctStr + ' • Sety ' + setDiffStr + ' • Seria: ' + streakStr + '</div>' +
+'<div class="sub">' + r.wins + 'W / ' + r.draws + 'R / ' + r.played + 'M • Skuteczność: ' + winPctStr + '</div>' +
+'<div class="sub">Sety ' + setDiffStr + ' • Seria: ' + streakStr + '</div>' +
 '<div class="sub">Szczyt: ' + r.maxRating + ' • Min: ' + r.minRating + '</div></div></div>' +
 '<div class="pts">' + r.rating + '</div></div>' +
 '<div class="h2h-inline' + (isOpen ? ' open' : '') + '" data-h2h="' + r.id + '">' +
