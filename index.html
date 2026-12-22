@@ -1147,11 +1147,12 @@ var unplayedBadge = hasPlayed ? "" : ' <span class="unplayed-tag">jeszcze nie gr
 var setDiffStr = formatSignedDiff(r.setDiff);
 var streakStr = formatStreak(r.streak);
 var isOpen = selectedH2HPlayerId === r.id;
+var winPctStr = hasPlayed ? Math.round((r.wins / r.played) * 100) + "%" : "0%";
 html += '<div class="player-item">' +
 '<div class="tile' + (isOpen ? ' open' : '') + '" data-pid="' + r.id + '">' +
 '<div class="tile-left"><div class="badge">' + badgeText + '</div>' +
 '<div><div>' + r.name + unplayedBadge + '</div>' +
-'<div class="sub">' + r.wins + 'W / ' + r.draws + 'R / ' + r.played + 'M • Sety ' + setDiffStr + ' • Seria: ' + streakStr + '</div>' +
+'<div class="sub">' + r.wins + 'W / ' + r.draws + 'R / ' + r.played + 'M (' + winPctStr + ') • Sety ' + setDiffStr + ' • Seria: ' + streakStr + '</div>' +
 '<div class="sub">Szczyt: ' + r.maxRating + ' • Min: ' + r.minRating + '</div></div></div>' +
 '<div class="pts">' + r.rating + '</div></div>' +
 '<div class="h2h-inline' + (isOpen ? ' open' : '') + '" data-h2h="' + r.id + '">' +
